@@ -57,6 +57,11 @@ async def query_natural_v0(request: NaturalQueryRequest):
     return await query_natural_impl(request)
 
 
+@app.post("/api/query")
+async def query_shorthand(request: NaturalQueryRequest):
+    return await query_natural_impl(request)
+
+
 def filter_events_by_bounds(events, bounds):
     results = []
     for event in events:
