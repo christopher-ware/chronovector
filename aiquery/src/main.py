@@ -41,6 +41,12 @@ class QueryRequest(BaseModel):
     max_results: int = 100
 
 
+class ProcessRequest(BaseModel):
+    query: str
+    results: List[Dict[str, Any]]
+    format: str = "auto"
+
+
 @app.post("/translate")
 async def translate_query(request: QueryRequest):
     try:
@@ -50,6 +56,73 @@ async def translate_query(request: QueryRequest):
             return await translate_with_anthropic(request.query)
         else:
             raise HTTPException(status_code=400, detail=f"Unknown LLM provider: {LLM_PROVIDER}")
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+PROCESS_PROMPT = """
+You are a security analyst assistant. Given a query and search results, provide a helpful analysis.
+
+The query was: "{query}"
+
+Results:
+{results}
+
+Respond with JSON containing:
+{{
+  "summary": "2-3 sentence analysis of what was found",
+  "findings": ["key finding 1", "key finding 2"],
+  "severity": "none|low|medium|high|critical",
+  "recommendations": ["recommendation if any"],
+  "formatted_data": {{
+    "type": "table|list|json",
+    "columns": ["column1", "column2"],
+    "rows": [[row1col1, row1col2], [row2col1, row2col2]]
+  }}
+}}
+
+If format=raw, just return the raw results.
+If format=json, return as JSON.
+If format=auto, use the structured format above.
+"""
+
+
+@app.post("/process")
+async def process_results(request: ProcessRequest):
+    try:
+        results_str = json.dumps(request.results, indent=2)[:3000]
+        
+        prompt = PROCESS_PROMPT.format(
+            query=request.query,
+            results=results_str
+        )
+        
+        async with httpx.AsyncClient() as client:
+            response = await client.post(
+                f"{OLLAMA_HOST}/api/generate",
+                json={
+                    "model": LLM_MODEL,
+                    "prompt": prompt,
+                    "stream": False,
+                },
+                timeout=60.0,
+            )
+            result = response.json()
+            llm_response = result.get("response", "")
+            
+            if request.format == "raw":
+                return {"raw": request.results}
+            elif request.format == "json":
+                try:
+                    return json.loads(llm_response)
+                except:
+                    return {"raw": request.results}
+            else:
+                try:
+                    processed = json.loads(llm_response)
+                    return processed
+                except:
+                    return {"summary": llm_response, "raw": request.results}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 

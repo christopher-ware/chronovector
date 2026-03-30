@@ -145,12 +145,26 @@ async def query_natural_impl(request: NaturalQueryRequest):
 
             query_time_ms = (time.time() - query_start) * 1000
 
+            try:
+                process_response = await client.post(
+                    f"{AIQUERY_URL}/process",
+                    json={"query": request.query, "results": vector_matches, "format": "auto"},
+                    timeout=60.0,
+                )
+                processed = process_response.json()
+            except Exception:
+                processed = {"summary": f"Found {len(vector_matches)} events"}
+
             return {
                 "query_id": "placeholder",
                 "bounds_used": bounds_data,
                 "vector_matches": vector_matches,
                 "reconstructed_records": vector_matches,
-                "llm_summary": f"Found {len(vector_matches)} matching events from {len(events_db)} total",
+                "llm_summary": processed.get("summary", f"Found {len(vector_matches)} matching events"),
+                "findings": processed.get("findings", []),
+                "severity": processed.get("severity", "none"),
+                "recommendations": processed.get("recommendations", []),
+                "formatted_data": processed.get("formatted_data", {}),
                 "evidence_citations": [],
                 "latency_ms": query_time_ms,
             }
