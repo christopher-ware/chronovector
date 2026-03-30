@@ -1,0 +1,26 @@
+[workspace]
+resolver = "2"
+members = [
+    "ingestion",
+    "vectorstore",
+    "rawstore",
+    "alertengine",
+    "cv-schema",
+    "cv-proto",
+]
+
+[workspace.dependencies]
+tokio = { version = "1", features = ["full"] }
+tonic = "0.12"
+prost = "0.13"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+memmap2 = "0.9"
+lz4_flex = "0.11"
+murmur3 = "0.5"
+sha2 = "0.10"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+anyhow = "1"
+thiserror = "1"
+chrono = { version = "0.4", features = ["serde"] }

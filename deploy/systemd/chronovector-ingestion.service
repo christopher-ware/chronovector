@@ -1,0 +1,14 @@
+[Unit]
+Description=ChronoVector Ingestion Service
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/chronovector
+ExecStart=/opt/chronovector/target/release/ingestion
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,21 @@
+{
+  "alert_id": "brute_force_001",
+  "name": "Brute Force Authentication Attack",
+  "description": "Multiple authentication failures from same source",
+  "severity": "high",
+  "geometry": {
+    "event_category_range": [0.09, 0.19],
+    "result_code_range": [0.8, 1.0],
+    "severity_min": 0.4
+  },
+  "threshold": {
+    "count": 10,
+    "window_seconds": 60,
+    "cluster_dimension": "src_ip",
+    "cluster_epsilon": 0.001
+  },
+  "actions": [
+    {"type": "webhook", "url": "${ALERT_WEBHOOK_URL}"},
+    {"type": "log", "path": "/var/log/chronovector/alerts.jsonl"}
+  ]
+}

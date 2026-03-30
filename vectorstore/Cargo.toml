@@ -1,0 +1,21 @@
+[package]
+name = "vectorstore"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+cv-schema = { path = "../cv-schema" }
+tokio = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+anyhow = { workspace = true }
+thiserror = { workspace = true }
+memmap2 = { workspace = true }
+lz4_flex = { workspace = true }
+tonic = "0.12"
+prost = "0.13"
+
+[build-dependencies]
+tonic-build = "0.12"
