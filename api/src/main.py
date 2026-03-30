@@ -163,11 +163,14 @@ async def query_natural_impl(request: NaturalQueryRequest):
             try:
                 process_response = await client.post(
                     f"{AIQUERY_URL}/process",
-                    json={"query": request.query, "results": vector_matches, "format": "auto"},
+                    json={"query": request.query, "results": vector_matches, "format": "json"},
                     timeout=60.0,
                 )
                 processed = process_response.json()
-            except Exception:
+            except Exception as e:
+                processed = None
+
+            if not processed:
                 processed = {"summary": f"Found {len(vector_matches)} events"}
 
             record_latency(query_time_ms)

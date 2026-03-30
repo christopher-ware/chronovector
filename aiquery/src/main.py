@@ -61,29 +61,13 @@ async def translate_query(request: QueryRequest):
 
 
 PROCESS_PROMPT = """
-You are a security analyst assistant. Given a query and search results, provide a helpful analysis.
+You are a security analyst. Analyze these log results and respond with ONLY valid JSON.
 
-The query was: "{query}"
+Query: {query}
+Results: {results}
 
-Results:
-{results}
-
-Respond with JSON containing:
-{{
-  "summary": "2-3 sentence analysis of what was found",
-  "findings": ["key finding 1", "key finding 2"],
-  "severity": "none|low|medium|high|critical",
-  "recommendations": ["recommendation if any"],
-  "formatted_data": {{
-    "type": "table|list|json",
-    "columns": ["column1", "column2"],
-    "rows": [[row1col1, row1col2], [row2col1, row2col2]]
-  }}
-}}
-
-If format=raw, just return the raw results.
-If format=json, return as JSON.
-If format=auto, use the structured format above.
+Return ONLY this JSON, no other text:
+{{"summary": "brief summary", "findings": ["finding1"], "severity": "none|low|medium|high", "recommendations": ["rec1"]}}
 """
 
 
@@ -110,19 +94,24 @@ async def process_results(request: ProcessRequest):
             result = response.json()
             llm_response = result.get("response", "")
             
+            def extract_json(text):
+                start = text.find('{')
+                end = text.rfind('}')
+                if start >= 0 and end > start:
+                    try:
+                        return json.loads(text[start:end+1])
+                    except:
+                        pass
+                return None
+            
             if request.format == "raw":
                 return {"raw": request.results}
-            elif request.format == "json":
-                try:
-                    return json.loads(llm_response)
-                except:
-                    return {"raw": request.results}
-            else:
-                try:
-                    processed = json.loads(llm_response)
-                    return processed
-                except:
-                    return {"summary": llm_response, "raw": request.results}
+            
+            extracted = extract_json(llm_response)
+            if extracted:
+                return extracted
+            
+            return {"summary": llm_response[:500] if llm_response else "No analysis available"}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
