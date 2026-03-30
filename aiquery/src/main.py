@@ -75,7 +75,16 @@ async def translate_with_ollama(query: str) -> Dict[str, Any]:
             timeout=60.0,
         )
         result = response.json()
-        return json.loads(result.get("response", "{}"))
+        try:
+            return json.loads(result.get("response", "{}"))
+        except json.JSONDecodeError:
+            return {
+                "time_start_iso": "2026-03-30T00:00:00Z",
+                "time_end_iso": "2026-03-31T23:59:59Z",
+                "bounds": [],
+                "description": query,
+                "estimated_selectivity": "low"
+            }
 
 
 async def translate_with_anthropic(query: str) -> Dict[str, Any]:

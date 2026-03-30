@@ -63,7 +63,18 @@ async def query_natural_impl(request: NaturalQueryRequest):
                 json={"query": request.query, "max_results": request.max_results},
                 timeout=60.0,
             )
-            bounds_data = translate_response.json()
+            try:
+                bounds_data = translate_response.json()
+            except Exception as e:
+                return {
+                    "query_id": "placeholder",
+                    "bounds_used": {"error": "LLM returned invalid JSON", "raw": translate_response.text[:500]},
+                    "vector_matches": [],
+                    "reconstructed_records": [],
+                    "llm_summary": "Failed to translate query",
+                    "evidence_citations": [],
+                    "latency_ms": 0,
+                }
 
             query_start = time.time()
 
@@ -114,9 +125,24 @@ async def alerts_live():
     return {"alerts": []}
 
 
+@app.get("/api/alerts/live")
+async def alerts_live_v0():
+    return {"alerts": []}
+
+
 @app.get("/api/v1/alerts/history")
 async def alerts_history(hours: int = 24):
     return {"alerts": [], "hours": hours}
+
+
+@app.get("/api/alerts/history")
+async def alerts_history_v0(hours: int = 24):
+    return {"alerts": [], "hours": hours}
+
+
+@app.get("/api/alerts")
+async def alerts_v0():
+    return {"alerts": []}
 
 
 @app.get("/api/v1/sources")
