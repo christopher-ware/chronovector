@@ -11,6 +11,27 @@ VECTORSTORE_URL = os.getenv("VECTORSTORE_URL", "http://127.0.0.1:50051")
 RAWSTORE_URL = os.getenv("RAWSTORE_URL", "http://127.0.0.1:50052")
 AIQUERY_URL = os.getenv("AIQUERY_URL", "http://127.0.0.1:8001")
 
+import json
+
+SOURCES_FILE = "/tmp/chronovector_sources.json"
+
+def load_sources():
+    global sources_db, source_id_counter
+    try:
+        with open(SOURCES_FILE, "r") as f:
+            data = json.load(f)
+            sources_db = data.get("sources", [])
+            source_id_counter = data.get("next_id", 1)
+    except:
+        sources_db = []
+        source_id_counter = 1
+
+def save_sources():
+    with open(SOURCES_FILE, "w") as f:
+        json.dump({"sources": sources_db, "next_id": source_id_counter}, f)
+
+load_sources()
+
 
 class NaturalQueryRequest(BaseModel):
     query: str
@@ -26,6 +47,15 @@ class GeometricQueryRequest(BaseModel):
 
 @app.post("/api/v1/query/natural")
 async def query_natural(request: NaturalQueryRequest):
+    return await query_natural_impl(request)
+
+
+@app.post("/api/query/natural")
+async def query_natural_v0(request: NaturalQueryRequest):
+    return await query_natural_impl(request)
+
+
+async def query_natural_impl(request: NaturalQueryRequest):
     try:
         async with httpx.AsyncClient() as client:
             translate_response = await client.post(
@@ -37,20 +67,24 @@ async def query_natural(request: NaturalQueryRequest):
 
             query_start = time.time()
 
-            vector_response = await client.post(
-                f"{VECTORSTORE_URL}/query",
-                json=bounds_data,
-                timeout=30.0,
-            )
+            try:
+                vector_response = await client.post(
+                    f"{VECTORSTORE_URL}/query",
+                    json=bounds_data,
+                    timeout=30.0,
+                )
+                vector_matches = vector_response.json()
+            except Exception:
+                vector_matches = []
 
             query_time_ms = (time.time() - query_start) * 1000
 
             return {
                 "query_id": "placeholder",
                 "bounds_used": bounds_data,
-                "vector_matches": vector_response.json(),
+                "vector_matches": vector_matches,
                 "reconstructed_records": [],
-                "llm_summary": "Summary placeholder",
+                "llm_summary": "Query translated to geometric bounds. Vector search pending backend integration.",
                 "evidence_citations": [],
                 "latency_ms": query_time_ms,
             }
@@ -87,12 +121,23 @@ async def alerts_history(hours: int = 24):
 
 @app.get("/api/v1/sources")
 async def list_sources():
-    return {"sources": []}
+    return {"sources": sources_db}
+
+
+@app.get("/api/sources")
+async def list_sources_v0():
+    return {"sources": sources_db}
 
 
 @app.post("/api/v1/sources/register")
 async def register_source(source: Dict[str, Any]):
-    return {"source_id": 1, "status": "registered"}
+    global source_id_counter
+    source_id = source_id_counter
+    source_id_counter += 1
+    source_entry = {"source_id": source_id, **source}
+    sources_db.append(source_entry)
+    save_sources()
+    return {"source_id": source_id, "status": "registered"}
 
 
 @app.get("/api/v1/compliance/audit")
@@ -107,6 +152,18 @@ async def compliance_audit(start: str, end: str, user: Optional[str] = None):
 
 @app.get("/api/v1/health")
 async def health():
+    return {
+        "status": "ok",
+        "ingestion_rate_eps": 0,
+        "vector_store_size": 0,
+        "hot_tier_mb": 0,
+        "warm_tier_gb": 0,
+        "query_latency_p99_ms": 0,
+    }
+
+
+@app.get("/api/health")
+async def health_v0():
     return {
         "status": "ok",
         "ingestion_rate_eps": 0,

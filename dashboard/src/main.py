@@ -18,41 +18,41 @@ def help():
 
 
 @app.route("/api/health")
-async def health():
-    async with httpx.AsyncClient() as client:
+def health():
+    with httpx.Client() as client:
         try:
-            r = await client.get(f"{API_URL}/api/v1/health", timeout=5.0)
+            r = client.get(f"{API_URL}/api/v1/health", timeout=5.0)
             return r.json()
         except Exception as e:
             return {"status": "error", "message": str(e)}
 
 
 @app.route("/api/alerts")
-async def alerts():
-    async with httpx.AsyncClient() as client:
+def alerts():
+    with httpx.Client() as client:
         try:
-            r = await client.get(f"{API_URL}/api/v1/alerts/live", timeout=5.0)
+            r = client.get(f"{API_URL}/api/v1/alerts/live", timeout=5.0)
             return r.json()
         except Exception as e:
             return {"alerts": [], "error": str(e)}
 
 
 @app.route("/api/sources")
-async def sources():
-    async with httpx.AsyncClient() as client:
+def sources():
+    with httpx.Client() as client:
         try:
-            r = await client.get(f"{API_URL}/api/v1/sources", timeout=5.0)
+            r = client.get(f"{API_URL}/api/v1/sources", timeout=5.0)
             return r.json()
         except Exception as e:
             return {"sources": [], "error": str(e)}
 
 
 @app.route("/api/query", methods=["POST"])
-async def query():
+def query():
     data = request.json
-    async with httpx.AsyncClient() as client:
+    with httpx.Client() as client:
         try:
-            r = await client.post(
+            r = client.post(
                 f"{API_URL}/api/v1/query/natural",
                 json={"query": data.get("query", ""), "max_results": 10},
                 timeout=30.0
