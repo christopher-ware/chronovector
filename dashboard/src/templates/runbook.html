@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ChronoVector SIEM - Runbook</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0d1117; color: #c9d1d9; min-height: 100vh; }
+        .container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+        header { display: flex; justify-content: space-between; align-items: center; padding: 20px 0; border-bottom: 1px solid #30363d; margin-bottom: 30px; }
+        h1 { color: #58a6ff; font-size: 1.5rem; display: flex; align-items: center; gap: 10px; }
+        .logo { width: 32px; height: 32px; background: linear-gradient(135deg, #238636, #58a6ff); border-radius: 6px; }
+        .btn-secondary { background: #30363d; color: #c9d1d9; text-decoration: none; padding: 8px 16px; border-radius: 6px; font-size: 0.9rem; display: inline-block; }
+        .btn-secondary:hover { background: #484f58; }
+        .content { line-height: 1.7; }
+        .content h2 { color: #58a6ff; margin: 30px 0 15px; padding-bottom: 10px; border-bottom: 1px solid #30363d; }
+        .content h3 { color: #8b949e; margin: 20px 0 10px; font-size: 1.1rem; }
+        .content p { margin-bottom: 15px; }
+        .content ul, .content ol { margin-left: 20px; margin-bottom: 15px; }
+        .content li { margin-bottom: 8px; }
+        .content code { background: #161b22; padding: 2px 6px; border-radius: 4px; font-size: 0.9em; color: #f0883e; }
+        .content pre { background: #161b22; padding: 15px; border-radius: 8px; overflow-x: auto; margin-bottom: 15px; }
+        .content pre code { background: none; padding: 0; color: #c9d1d9; }
+        .content table { width: 100%; border-collapse: collapse; margin-bottom: 15px; }
+        .content th, .content td { padding: 10px; text-align: left; border: 1px solid #30363d; }
+        .content th { background: #161b22; color: #58a6ff; }
+        .content tr:nth-child(even) { background: #161b22; }
+        .nav { margin-bottom: 20px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1><div class="logo"></div> ChronoVector SIEM - Runbook</h1>
+            <a href="/" class="btn-secondary">Back to Dashboard</a>
+        </header>
+
+        <div class="nav">
+            <a href="#overview" class="btn-secondary" style="margin-right: 5px;">Overview</a>
+            <a href="#installation" class="btn-secondary" style="margin-right: 5px;">Installation</a>
+            <a href="#configuration" class="btn-secondary" style="margin-right: 5px;">Configuration</a>
+            <a href="#usage" class="btn-secondary" style="margin-right: 5px;">Usage</a>
+            <a href="#troubleshooting" class="btn-secondary">Troubleshooting</a>
+        </div>
+
+        <div class="content">
+            <h2 id="overview">Overview</h2>
+            <p>ChronoVector is a novel Security Information and Event Management (SIEM) engine with a time-spined vector space architecture. It provides natural language querying, real-time alerting, and high-performance log storage.</p>
+
+            <h3>Architecture</h3>
+            <pre><code>┌─────────────┐     ┌──────────────┐     ┌─────────────┐
+│  Ingestion  │────▶│  VectorStore │────▶│    API      │
+│ (TCP/UDP/H)│     │   (gRPC)    │     │  (REST)     │
+└─────────────┘     └──────────────┘     └─────────────┘
+       │                   │                    │
+       ▼                   ▼                    ▼
+┌─────────────┐     ┌──────────────┐     ┌─────────────┐
+│  RawStore  │     │ AlertEngine  │     │  Dashboard  │
+│   (gRPC)   │     │   (gRPC)     │     │   (Flask)   │
+└─────────────┘     └──────────────┘     └─────────────┘</code></pre>
+
+            <h2 id="installation">Installation</h2>
+
+            <h3>Prerequisites</h3>
+            <ul>
+                <li>Ubuntu 24.04 LTS</li>
+                <li>16GB RAM minimum</li>
+                <li>80GB disk space</li>
+                <li>Network access</li>
+            </ul>
+
+            <h3>Quick Install</h3>
+            <pre><code># Clone the repository
+git clone https://github.com/your-repo/chronovector.git
+cd chronovector
+
+# Run the installer
+sudo ./deploy/install.sh</code></pre>
+
+            <h3>Manual Installation</h3>
+            <pre><code># Install Rust
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+source ~/.cargo/env
+
+# Install dependencies
+sudo apt-get install -y build-essential pkg-config libssl-dev
+
+# Build services
+cargo build --release
+
+# Install systemd services
+sudo cp deploy/systemd/*.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable chronovector-*
+
+# Start services
+sudo systemctl start chronovector-ingestion
+sudo systemctl start chronovector-vectorstore
+sudo systemctl start chronovector-rawstore
+sudo systemctl start chronovector-alertengine
+sudo systemctl start chronovector-api
+sudo systemctl start chronovector-aiquery
+sudo systemctl start chronovector-dashboard</code></pre>
+
+            <h2 id="configuration">Configuration</h2>
+
+            <h3>Environment Variables</h3>
+            <table>
+                <tr><th>Variable</th><th>Default</th><th>Description</th></tr>
+                <tr><td>API_URL</td><td>http://127.0.0.1:8000</td><td>API endpoint</td></tr>
+                <tr><td>VECTORSTORE_URL</td><td>http://127.0.0.1:50051</td><td>Vector store gRPC</td></tr>
+                <tr><td>RAWSTORE_URL</td><td>http://127.0.0.1:50052</td><td>Raw store gRPC</td></tr>
+                <tr><td>AIQUERY_URL</td><td>http://127.0.0.1:8001</td><td>AI query service</td></tr>
+                <tr><td>OLLAMA_HOST</td><td>http://127.0.0.1:11434</td><td>Ollama API</td></tr>
+                <tr><td>LLM_MODEL</td><td>llama3.2:3b</td><td>LLM model for queries</td></tr>
+            </table>
+
+            <h3>Ports</h3>
+            <table>
+                <tr><th>Service</th><th>Port</th><th>Protocol</th></tr>
+                <tr><td>Dashboard</td><td>80/8002</td><td>HTTP</td></tr>
+                <tr><td>API</td><td>8000</td><td>HTTP</td></tr>
+                <tr><td>AI Query</td><td>8001</td><td>HTTP</td></tr>
+                <tr><td>Ingestion (TCP)</td><td>5140</td><td>TCP</td></tr>
+                <tr><td>Ingestion (UDP)</td><td>5141</td><td>UDP</td></tr>
+                <tr><td>Ingestion (HTTP)</td><td>8080</td><td>HTTP</td></tr>
+                <tr><td>VectorStore</td><td>50051</td><td>gRPC</td></tr>
+                <tr><td>RawStore</td><td>50052</td><td>gRPC</td></tr>
+                <tr><td>AlertEngine</td><td>50053</td><td>gRPC</td></tr>
+                <tr><td>Ollama</td><td>11434</td><td>HTTP</td></tr>
+            </table>
+
+            <h2 id="usage">Usage</h2>
+
+            <h3>Ingesting Logs</h3>
+
+            <h4>HTTP API</h4>
+            <pre><code>curl -X POST http://localhost:8080/ingest \
+  -H "Content-Type: application/json" \
+  -d '{
+    "events": [
+      {
+        "source": "sshd",
+        "timestamp": "2026-03-30T12:00:00Z",
+        "severity": "error",
+        "message": "Failed password for invalid user admin from 192.168.1.100 port 22"
+      }
+    ]
+  }'</code></pre>
+
+            <h4>Syslog (TCP/UDP)</h4>
+            <pre><code># TCP
+echo '&lt;134&gt;Mar 30 12:00:00 sshd[1234]: Failed password' | nc localhost 5140
+
+# UDP  
+echo '&lt;134&gt;Mar 30 12:00:00 sshd[1234]: Failed password' | nc -u localhost 5141</code></pre>
+
+            <h3>Querying Data</h3>
+
+            <h4>Natural Language</h4>
+            <pre><code>curl -X POST http://localhost:8000/api/v1/query/natural \
+  -H "Content-Type: application/json" \
+  -d '{
+    "query": "show me authentication failures from the last hour",
+    "max_results": 10
+  }'</code></pre>
+
+            <h3>Vector Space Dimensions</h3>
+            <table>
+                <tr><th>Dimension</th><th>Description</th><th>Range</th></tr>
+                <tr><td>dim_0</td><td>t_event (timestamp)</td><td>Unix timestamp</td></tr>
+                <tr><td>dim_5</td><td>severity</td><td>0.0=debug, 0.2=info, 0.4=warn, 0.6=error, 0.8=critical</td></tr>
+                <tr><td>dim_6</td><td>event_category</td><td>0.1=auth, 0.2=network, 0.3=file, 0.4=process, 0.5=system</td></tr>
+                <tr><td>dim_7</td><td>event_subcategory</td><td>Varies by category</td></tr>
+                <tr><td>dim_8-11</td><td>source IP</td><td>Octets normalized (octet/255.0)</td></tr>
+                <tr><td>dim_12-15</td><td>destination IP</td><td>Octets normalized</td></tr>
+                <tr><td>dim_16</td><td>source_port</td><td>port/65535.0</td></tr>
+                <tr><td>dim_17</td><td>destination_port</td><td>port/65535.0</td></tr>
+                <tr><td>dim_23</td><td>result</td><td>0.0=success, 0.5=partial, 1.0=failure</td></tr>
+                <tr><td>dim_28</td><td>behavioral_delta</td><td>0.0=normal, 1.0=highly anomalous</td></tr>
+                <tr><td>dim_29</td><td>threat_proximity</td><td>0.0=clean, 1.0=known threat</td></tr>
+            </table>
+
+            <h3>Monitoring</h3>
+
+            <h4>Health Check</h4>
+            <pre><code>curl http://localhost:8000/api/v1/health</code></pre>
+
+            <h4>Service Status</h4>
+            <pre><code>sudo systemctl status chronovector-*</code></pre>
+
+            <h4>Logs</h4>
+            <pre><code># All services
+sudo journalctl -u chronovector-ingestion -f
+sudo journalctl -u chronovector-vectorstore -f
+sudo journalctl -u chronovector-api -f
+
+# Or via log files
+tail -f /var/log/chronovector/*.log</code></pre>
+
+            <h2 id="troubleshooting">Troubleshooting</h2>
+
+            <h3>Service Won't Start</h3>
+            <pre><code># Check status
+sudo systemctl status chronovector-ingestion
+
+# View logs
+sudo journalctl -u chronovector-ingestion -n 50
+
+# Common issues:
+# - Port already in use: pkill -f chronovector; sudo systemctl restart chronovector-*
+# - Permission denied: Check user has access to /opt/chronovector</code></pre>
+
+            <h3>High Memory Usage</h3>
+            <ul>
+                <li>Reduce vector cache size in vectorstore config</li>
+                <li>Enable tiered storage</li>
+                <li>Reduce retention period</li>
+            </ul>
+
+            <h3>Query Slow</h3>
+            <ul>
+                <li>Ensure indexes are built</li>
+                <li>Check vector store size</li>
+                <li>Reduce max_results in queries</li>
+            </ul>
+
+            <h3>Ollama Not Responding</h3>
+            <pre><code># Check Ollama status
+sudo systemctl status ollama
+
+# Restart if needed
+sudo systemctl restart ollama
+
+# Test manually
+curl http://localhost:11434/api/tags</code></pre>
+
+            <h2>API Reference</h2>
+
+            <table>
+                <tr><th>Method</th><th>Path</th><th>Description</th></tr>
+                <tr><td>GET</td><td>/api/v1/health</td><td>System health</td></tr>
+                <tr><td>GET</td><td>/api/v1/metrics</td><td>Prometheus metrics</td></tr>
+                <tr><td>GET</td><td>/api/v1/alerts/live</td><td>Live alerts</td></tr>
+                <tr><td>GET</td><td>/api/v1/alerts/history</td><td>Alert history</td></tr>
+                <tr><td>GET</td><td>/api/v1/sources</td><td>List data sources</td></tr>
+                <tr><td>POST</td><td>/api/v1/sources/register</td><td>Register source</td></tr>
+                <tr><td>POST</td><td>/api/v1/query/natural</td><td>NL query</td></tr>
+                <tr><td>POST</td><td>/api/v1/query/geometric</td><td>Geometric query</td></tr>
+            </table>
+        </div>
+    </div>
+</body>
+</html>
