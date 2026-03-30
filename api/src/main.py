@@ -34,6 +34,21 @@ def save_sources():
 
 load_sources()
 
+query_latencies = []
+MAX_LATENCY_SAMPLES = 100
+
+def record_latency(latency_ms):
+    query_latencies.append(latency_ms)
+    if len(query_latencies) > MAX_LATENCY_SAMPLES:
+        query_latencies.pop(0)
+
+def get_p99_latency():
+    if not query_latencies:
+        return 0
+    sorted_latencies = sorted(query_latencies)
+    idx = int(len(sorted_latencies) * 0.99)
+    return sorted_latencies[idx] if idx < len(sorted_latencies) else sorted_latencies[-1]
+
 
 class NaturalQueryRequest(BaseModel):
     query: str
@@ -155,6 +170,8 @@ async def query_natural_impl(request: NaturalQueryRequest):
             except Exception:
                 processed = {"summary": f"Found {len(vector_matches)} events"}
 
+            record_latency(query_time_ms)
+            
             return {
                 "query_id": "placeholder",
                 "bounds_used": bounds_data,
@@ -253,7 +270,8 @@ async def health():
         "vector_store_size": len(events_db),
         "hot_tier_mb": 0,
         "warm_tier_gb": 0,
-        "query_latency_p99_ms": 0,
+        "query_latency_p99_ms": get_p99_latency(),
+        "queries_total": len(query_latencies),
     }
 
 
@@ -265,7 +283,8 @@ async def health_v0():
         "vector_store_size": len(events_db),
         "hot_tier_mb": 0,
         "warm_tier_gb": 0,
-        "query_latency_p99_ms": 0,
+        "query_latency_p99_ms": get_p99_latency(),
+        "queries_total": len(query_latencies),
     }
 
 
