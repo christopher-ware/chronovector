@@ -1,0 +1,14 @@
+[Unit]
+Description=ChronoVector Dashboard
+After=network.target
+
+[Service]
+Type=simple
+User=cware
+WorkingDirectory=/opt/chronovector/dashboard
+ExecStart=/usr/bin/python3 /opt/chronovector/dashboard/src/main.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

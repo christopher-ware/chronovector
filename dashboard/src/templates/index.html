@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ChronoVector SIEM</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0d1117; color: #c9d1d9; min-height: 100vh; }
+        .container { max-width: 1400px; margin: 0 auto; padding: 20px; }
+        header { display: flex; justify-content: space-between; align-items: center; padding: 20px 0; border-bottom: 1px solid #30363d; margin-bottom: 30px; }
+        h1 { color: #58a6ff; font-size: 1.5rem; display: flex; align-items: center; gap: 10px; }
+        .logo { width: 32px; height: 32px; background: linear-gradient(135deg, #238636, #58a6ff); border-radius: 6px; }
+        .status { display: flex; gap: 15px; align-items: center; }
+        .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #238636; }
+        .status-dot.error { background: #f85149; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+        .card { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 20px; }
+        .card h2 { font-size: 0.9rem; color: #8b949e; margin-bottom: 15px; text-transform: uppercase; letter-spacing: 0.5px; }
+        .metric { font-size: 2rem; font-weight: 600; color: #58a6ff; }
+        .metric-label { font-size: 0.8rem; color: #8b949e; margin-top: 5px; }
+        .search-box { width: 100%; padding: 15px; background: #0d1117; border: 1px solid #30363d; border-radius: 6px; color: #c9d1d9; font-size: 1rem; margin-bottom: 15px; }
+        .search-box:focus { outline: none; border-color: #58a6ff; }
+        .btn { background: #238636; color: white; border: none; padding: 12px 24px; border-radius: 6px; cursor: pointer; font-size: 1rem; }
+        .btn:hover { background: #2ea043; }
+        .alerts-list { max-height: 300px; overflow-y: auto; }
+        .alert-item { padding: 12px; background: #0d1117; border-radius: 6px; margin-bottom: 10px; border-left: 3px solid #f85149; }
+        .alert-item.warning { border-color: #d29922; }
+        .alert-item.info { border-color: #58a6ff; }
+        .sources-list { display: flex; flex-wrap: wrap; gap: 10px; }
+        .source-tag { background: #30363d; padding: 6px 12px; border-radius: 20px; font-size: 0.85rem; }
+        .query-results { margin-top: 20px; }
+        .result-item { padding: 15px; background: #0d1117; border-radius: 6px; margin-bottom: 10px; }
+        .timestamp { font-size: 0.8rem; color: #8b949e; }
+        .loading { text-align: center; padding: 20px; color: #8b949e; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1><div class="logo"></div> ChronoVector SIEM</h1>
+            <div class="status">
+                <div class="status-dot" id="healthDot"></div>
+                <span id="healthStatus">Checking...</span>
+            </div>
+        </header>
+
+        <div class="grid">
+            <div class="card">
+                <h2>Ingestion Rate</h2>
+                <div class="metric" id="ingestionRate">--</div>
+                <div class="metric-label">events/second</div>
+            </div>
+            <div class="card">
+                <h2>Vector Store</h2>
+                <div class="metric" id="vectorSize">--</div>
+                <div class="metric-label">vectors indexed</div>
+            </div>
+            <div class="card">
+                <h2>Query Latency</h2>
+                <div class="metric" id="queryLatency">--</div>
+                <div class="metric-label">ms (p99)</div>
+            </div>
+            <div class="card">
+                <h2>Active Alerts</h2>
+                <div class="metric" id="alertCount">--</div>
+                <div class="metric-label">live alerts</div>
+            </div>
+        </div>
+
+        <div class="grid" style="margin-top: 20px;">
+            <div class="card">
+                <h2>Natural Language Search</h2>
+                <input type="text" class="search-box" id="searchQuery" placeholder="e.g., show me authentication failures">
+                <button class="btn" onclick="runQuery()">Search</button>
+                <div id="queryResults" class="query-results"></div>
+            </div>
+            <div class="card">
+                <h2>Live Alerts</h2>
+                <div class="alerts-list" id="alertsList">
+                    <div class="loading">Loading alerts...</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid" style="margin-top: 20px;">
+            <div class="card">
+                <h2>Data Sources</h2>
+                <div class="sources-list" id="sourcesList">
+                    <div class="loading">Loading sources...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        async function updateHealth() {
+            try {
+                const res = await fetch('/api/health');
+                const data = await res.json();
+                const dot = document.getElementById('healthDot');
+                const status = document.getElementById('healthStatus');
+                if (data.status === 'ok') {
+                    dot.classList.remove('error');
+                    status.textContent = 'Connected';
+                    document.getElementById('ingestionRate').textContent = data.ingestion_rate_eps || 0;
+                    document.getElementById('vectorSize').textContent = data.vector_store_size || 0;
+                    document.getElementById('queryLatency').textContent = data.query_latency_p99_ms || 0;
+                } else {
+                    dot.classList.add('error');
+                    status.textContent = 'Error';
+                }
+            } catch (e) {
+                document.getElementById('healthDot').classList.add('error');
+                document.getElementById('healthStatus').textContent = 'Disconnected';
+            }
+        }
+
+        async function updateAlerts() {
+            try {
+                const res = await fetch('/api/alerts');
+                const data = await res.json();
+                const list = document.getElementById('alertsList');
+                const alerts = data.alerts || [];
+                document.getElementById('alertCount').textContent = alerts.length;
+                if (alerts.length === 0) {
+                    list.innerHTML = '<div class="loading">No active alerts</div>';
+                } else {
+                    list.innerHTML = alerts.map(a => `
+                        <div class="alert-item ${a.severity || 'info'}">
+                            <div>${a.message || 'Alert detected'}</div>
+                            <div class="timestamp">${a.timestamp || ''}</div>
+                        </div>
+                    `).join('');
+                }
+            } catch (e) {
+                document.getElementById('alertsList').innerHTML = '<div class="loading">Failed to load alerts</div>';
+            }
+        }
+
+        async function updateSources() {
+            try {
+                const res = await fetch('/api/sources');
+                const data = await res.json();
+                const list = document.getElementById('sourcesList');
+                const sources = data.sources || [];
+                if (sources.length === 0) {
+                    list.innerHTML = '<div class="source-tag">No sources registered</div>';
+                } else {
+                    list.innerHTML = sources.map(s => `<div class="source-tag">${s.name || s}</div>`).join('');
+                }
+            } catch (e) {
+                document.getElementById('sourcesList').innerHTML = '<div class="source-tag">Failed to load</div>';
+            }
+        }
+
+        async function runQuery() {
+            const query = document.getElementById('searchQuery').value;
+            const results = document.getElementById('queryResults');
+            results.innerHTML = '<div class="loading">Processing query...</div>';
+            try {
+                const res = await fetch('/api/query', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({query})
+                });
+                const data = await res.json();
+                if (data.error) {
+                    results.innerHTML = '<div class="result-item">Error: ' + data.error + '</div>';
+                } else {
+                    const matches = data.vector_matches || [];
+                    if (matches.length === 0) {
+                        results.innerHTML = '<div class="result-item">No results found</div>';
+                    } else {
+                        results.innerHTML = matches.map(m => `
+                            <div class="result-item">
+                                <div>${JSON.stringify(m)}</div>
+                            </div>
+                        `).join('');
+                    }
+                }
+            } catch (e) {
+                results.innerHTML = '<div class="result-item">Error: ' + e.message + '</div>';
+            }
+        }
+
+        updateHealth();
+        updateAlerts();
+        updateSources();
+        setInterval(() => { updateHealth(); updateAlerts(); }, 5000);
+    </script>
+</body>
+</html>
