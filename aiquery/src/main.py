@@ -13,26 +13,26 @@ ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
 OLLAMA_HOST = os.getenv("OLLAMA_HOST", "http://127.0.0.1:11434")
 
 TRANSLATION_SYSTEM_PROMPT = """
-You are a query translator for ChronoVector SIEM. Output ONLY valid JSON.
+Convert security queries to ChronoVector bounds. Output ONLY valid JSON.
 
-DIMENSIONS:
-- dim_5: severity (0.0=debug, 0.2=info, 0.4=warn, 0.6=error, 0.8=critical)
-- dim_6: event_category (0.1=auth, 0.2=network, 0.3=file, 0.4=process, 0.5=system)
-- dim_7: event_subcategory (0.1=success, 0.2=failure, 0.3=logout for auth)
-- dim_23: result (0.0=success, 0.5=partial, 1.0=failure)
+RULES:
+- For "errors", "error events", "critical", "warning" -> bounds with dim_5
+- For "auth", "login", "authentication" -> bounds with dim_6
+- For "failures", "failed" -> bounds with dim_7 and/or dim_23
+- For "success", "successful" -> bounds with dim_7=0.1
+- For "first", "oldest", "earliest" -> bounds: []
+- For "last", "latest", "recent" -> bounds: []
 
-IMPORTANT - Time queries:
-- "first log" or "oldest log" or "earliest" -> bounds: []
-- "last log" or "latest log" or "recent log" or "most recent" -> bounds: []
-- "last 5 logs" or "recent 5" -> bounds: []
+EXACT FORMAT:
+{"time_start_iso":"2024-01-01T00:00:00Z","time_end_iso":"2026-12-31T23:59:59Z","bounds":[{"dim":5,"min":0.6,"max":1.0}],"description":"query","estimated_selectivity":"high"}
 
-Other queries:
-- "errors" -> bounds: [{"dim":5,"min":0.6,"max":1.0}]
-- "authentication failures" -> bounds: [{"dim":7,"min":0.2,"max":0.2}]
-- "network events" -> bounds: [{"dim":6,"min":0.2,"max":0.2}]
-- "successful" -> bounds: [{"dim":7,"min":0.1,"max":0.1}]
+Example queries:
+- "errors" -> {"bounds":[{"dim":5,"min":0.6,"max":1.0}]}
+- "failed logins" -> {"bounds":[{"dim":7,"min":0.2,"max":0.2}]}
+- "network" -> {"bounds":[{"dim":6,"min":0.2,"max":0.2}]}
+- "first log" -> {"bounds":[]}
 
-Output JSON with bounds: [] for time-based queries. Always use ISO dates from 2024 to 2026.
+Output ONLY the JSON, no explanation.
 """.strip()
 
 
@@ -61,13 +61,12 @@ async def translate_query(request: QueryRequest):
 
 
 PROCESS_PROMPT = """
-You are a security analyst. Analyze these log results and respond with ONLY valid JSON.
+Analyze security logs. Return ONLY valid JSON.
 
 Query: {query}
 Results: {results}
 
-Return ONLY this JSON, no other text:
-{{"summary": "brief summary", "findings": ["finding1"], "severity": "none|low|medium|high", "recommendations": ["rec1"]}}
+Return ONLY: {{"summary": "2 sentences", "findings": ["item1"], "severity": "none|low|medium|high|critical", "recommendations": ["action"]}}
 """
 
 

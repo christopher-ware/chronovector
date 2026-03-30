@@ -11,7 +11,7 @@
         header { display: flex; justify-content: space-between; align-items: center; padding: 20px 0; border-bottom: 1px solid #30363d; margin-bottom: 30px; }
         h1 { color: #58a6ff; font-size: 1.5rem; display: flex; align-items: center; gap: 10px; }
         .logo { width: 32px; height: 32px; background: linear-gradient(135deg, #238636, #58a6ff); border-radius: 6px; }
-        .status { display: flex; gap: 15px; align-items: center; }
+        .status { display: flex; gap: 15px; align-items: center; font-size: 0.85rem; color: #8b949e; }
         .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #238636; }
         .status-dot.error { background: #f85149; }
         .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
@@ -19,20 +19,42 @@
         .card h2 { font-size: 0.9rem; color: #8b949e; margin-bottom: 15px; text-transform: uppercase; letter-spacing: 0.5px; }
         .metric { font-size: 2rem; font-weight: 600; color: #58a6ff; }
         .metric-label { font-size: 0.8rem; color: #8b949e; margin-top: 5px; }
-        .search-box { width: 100%; padding: 15px; background: #0d1117; border: 1px solid #30363d; border-radius: 6px; color: #c9d1d9; font-size: 1rem; margin-bottom: 15px; }
+        .search-row { display: flex; gap: 10px; margin-bottom: 15px; }
+        .search-box { flex: 1; padding: 12px 15px; background: #0d1117; border: 1px solid #30363d; border-radius: 6px; color: #c9d1d9; font-size: 1rem; }
         .search-box:focus { outline: none; border-color: #58a6ff; }
-        .btn { background: #238636; color: white; border: none; padding: 12px 24px; border-radius: 6px; cursor: pointer; font-size: 1rem; }
+        .btn { background: #238636; color: white; border: none; padding: 12px 20px; border-radius: 6px; cursor: pointer; font-size: 0.95rem; white-space: nowrap; }
         .btn:hover { background: #2ea043; }
-        .alerts-list { max-height: 300px; overflow-y: auto; }
-        .alert-item { padding: 12px; background: #0d1117; border-radius: 6px; margin-bottom: 10px; border-left: 3px solid #f85149; }
-        .alert-item.warning { border-color: #d29922; }
-        .alert-item.info { border-color: #58a6ff; }
+        .alerts-list { max-height: 320px; overflow-y: auto; }
+        .alert-item { padding: 12px; background: #0d1117; border-radius: 6px; margin-bottom: 8px; border-left: 3px solid #f85149; }
+        .alert-item.high { border-color: #f85149; }
+        .alert-item.critical { border-color: #ff6b6b; background: #1a0f0f; }
+        .alert-item.warning, .alert-item.medium { border-color: #d29922; }
+        .alert-item.info, .alert-item.low { border-color: #58a6ff; }
+        .alert-rule { font-weight: 600; font-size: 0.9rem; margin-bottom: 4px; }
+        .alert-meta { font-size: 0.78rem; color: #8b949e; margin-top: 4px; }
+        .alert-records { font-size: 0.75rem; color: #58a6ff; margin-top: 3px; font-family: monospace; }
         .sources-list { display: flex; flex-wrap: wrap; gap: 10px; }
         .source-tag { background: #30363d; padding: 6px 12px; border-radius: 20px; font-size: 0.85rem; }
-        .query-results { margin-top: 20px; }
-        .result-item { padding: 15px; background: #0d1117; border-radius: 6px; margin-bottom: 10px; }
-        .timestamp { font-size: 0.8rem; color: #8b949e; }
+        .query-results { margin-top: 15px; max-height: 500px; overflow-y: auto; }
+        .result-item { padding: 12px 15px; background: #0d1117; border-radius: 6px; margin-bottom: 8px; border-left: 3px solid #30363d; }
+        .result-item.sev-critical, .result-item.sev-fatal { border-color: #ff6b6b; }
+        .result-item.sev-error, .result-item.sev-high { border-color: #f85149; }
+        .result-item.sev-warn { border-color: #d29922; }
+        .result-item.sev-info { border-color: #238636; }
+        .result-message { font-size: 0.95rem; margin-bottom: 6px; word-break: break-word; }
+        .result-meta { display: flex; flex-wrap: wrap; gap: 10px; font-size: 0.78rem; color: #8b949e; }
+        .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 0.72rem; font-weight: 600; text-transform: uppercase; }
+        .badge-critical { background: #3d0000; color: #ff6b6b; }
+        .badge-error, .badge-high { background: #2d1010; color: #f85149; }
+        .badge-warn { background: #2d2000; color: #d29922; }
+        .badge-info { background: #0d2010; color: #3fb950; }
+        .badge-debug { background: #161b22; color: #8b949e; }
+        .summary-box { background: #0d2010; border: 1px solid #238636; border-radius: 6px; padding: 12px 15px; margin-bottom: 12px; font-size: 0.88rem; color: #3fb950; }
+        .findings-box { background: #1a1500; border: 1px solid #d29922; border-radius: 6px; padding: 12px 15px; margin-bottom: 12px; font-size: 0.85rem; }
+        .findings-box ul { margin-left: 16px; margin-top: 4px; color: #d29922; }
+        .result-count { font-size: 0.8rem; color: #8b949e; margin-bottom: 10px; }
         .loading { text-align: center; padding: 20px; color: #8b949e; }
+        .last-update { font-size: 0.75rem; color: #8b949e; }
     </style>
 </head>
 <body>
@@ -42,6 +64,8 @@
             <div class="status">
                 <div class="status-dot" id="healthDot"></div>
                 <span id="healthStatus">Checking...</span>
+                &nbsp;|&nbsp;
+                <span class="last-update">Last update: <span id="lastUpdate">--</span></span>
             </div>
         </header>
 
@@ -49,7 +73,7 @@
             <div class="card">
                 <h2>Ingestion Rate</h2>
                 <div class="metric" id="ingestionRate">--</div>
-                <div class="metric-label">events/second</div>
+                <div class="metric-label">events ingested</div>
             </div>
             <div class="card">
                 <h2>Vector Store</h2>
@@ -69,10 +93,14 @@
         </div>
 
         <div class="grid" style="margin-top: 20px;">
-            <div class="card">
+            <div class="card" style="grid-column: span 2;">
                 <h2>Natural Language Search</h2>
-                <input type="text" class="search-box" id="searchQuery" placeholder="e.g., show me authentication failures">
-                <button class="btn" onclick="runQuery()">Search</button>
+                <div class="search-row">
+                    <input type="text" class="search-box" id="searchQuery"
+                           placeholder="e.g., show authentication failures, network events, errors in the last hour"
+                           onkeydown="if(event.key==='Enter') runQuery()">
+                    <button class="btn" onclick="runQuery()">Search</button>
+                </div>
                 <div id="queryResults" class="query-results"></div>
             </div>
             <div class="card">
@@ -94,22 +122,49 @@
     </div>
 
     <script>
+        function sevClass(sev) {
+            if (sev >= 0.9) return 'critical';
+            if (sev >= 0.7) return 'fatal';
+            if (sev >= 0.5) return 'error';
+            if (sev >= 0.3) return 'warn';
+            if (sev >= 0.1) return 'info';
+            return 'debug';
+        }
+
+        function sevLabel(sev) {
+            if (sev >= 0.9) return ['critical', 'badge-critical'];
+            if (sev >= 0.7) return ['high', 'badge-error'];
+            if (sev >= 0.5) return ['error', 'badge-error'];
+            if (sev >= 0.3) return ['warn', 'badge-warn'];
+            if (sev >= 0.1) return ['info', 'badge-info'];
+            return ['debug', 'badge-debug'];
+        }
+
+        function fmtTimestamp(ts) {
+            if (!ts) return '';
+            try {
+                const d = new Date(ts);
+                return d.toLocaleString();
+            } catch(e) { return ts; }
+        }
+
         async function updateHealth() {
             try {
                 const res = await fetch('/api/health');
                 const data = await res.json();
                 const dot = document.getElementById('healthDot');
-                const status = document.getElementById('healthStatus');
                 if (data.status === 'ok') {
                     dot.classList.remove('error');
-                    status.textContent = 'Connected';
-                    document.getElementById('ingestionRate').textContent = data.ingestion_rate_eps || 0;
-                    document.getElementById('vectorSize').textContent = data.vector_store_size || 0;
-                    document.getElementById('queryLatency').textContent = data.query_latency_p99_ms || 0;
+                    document.getElementById('healthStatus').textContent = 'Connected';
+                    document.getElementById('ingestionRate').textContent = data.ingestion_rate_eps ?? '--';
+                    document.getElementById('vectorSize').textContent = data.vector_store_size ?? '--';
+                    const lat = data.query_latency_p99_ms;
+                    document.getElementById('queryLatency').textContent = lat ? lat.toFixed(2) : '0.00';
                 } else {
                     dot.classList.add('error');
-                    status.textContent = 'Error';
+                    document.getElementById('healthStatus').textContent = 'Error';
                 }
+                document.getElementById('lastUpdate').textContent = new Date().toLocaleTimeString();
             } catch (e) {
                 document.getElementById('healthDot').classList.add('error');
                 document.getElementById('healthStatus').textContent = 'Disconnected';
@@ -126,12 +181,22 @@
                 if (alerts.length === 0) {
                     list.innerHTML = '<div class="loading">No active alerts</div>';
                 } else {
-                    list.innerHTML = alerts.map(a => `
-                        <div class="alert-item ${a.severity || 'info'}">
-                            <div>${a.message || 'Alert detected'}</div>
-                            <div class="timestamp">${a.timestamp || ''}</div>
-                        </div>
-                    `).join('');
+                    list.innerHTML = alerts.map(a => {
+                        const sev = (a.severity || 'info').toLowerCase();
+                        const recIds = (a.record_ids || []).slice(0, 4).join(', ');
+                        return `<div class="alert-item ${sev}">
+                            <div class="alert-rule">
+                                <span class="badge badge-${sev === 'critical' ? 'critical' : sev === 'high' ? 'error' : 'warn'}">${sev.toUpperCase()}</span>
+                                &nbsp;${a.rule || a.alert_id || 'Alert'}
+                            </div>
+                            <div class="alert-meta">
+                                Source: <strong>${a.source || 'unknown'}</strong> &nbsp;|&nbsp;
+                                Events: <strong>${a.event_count || 1}</strong> &nbsp;|&nbsp;
+                                ${fmtTimestamp(a.first_seen)} → ${fmtTimestamp(a.last_seen)}
+                            </div>
+                            ${recIds ? `<div class="alert-records">Records: ${recIds}${a.record_ids && a.record_ids.length > 4 ? ` +${a.record_ids.length - 4} more` : ''}</div>` : ''}
+                        </div>`;
+                    }).join('');
                 }
             } catch (e) {
                 document.getElementById('alertsList').innerHTML = '<div class="loading">Failed to load alerts</div>';
@@ -147,7 +212,11 @@
                 if (sources.length === 0) {
                     list.innerHTML = '<div class="source-tag">No sources registered</div>';
                 } else {
-                    list.innerHTML = sources.map(s => `<div class="source-tag">${s.name || s}</div>`).join('');
+                    list.innerHTML = sources.map(s =>
+                        `<div class="source-tag" title="${s.type || ''} — ${s.host || ''}">
+                            ${s.name || s} <span style="color:#8b949e;font-size:0.75rem">(${s.type || 'unknown'})</span>
+                        </div>`
+                    ).join('');
                 }
             } catch (e) {
                 document.getElementById('sourcesList').innerHTML = '<div class="source-tag">Failed to load</div>';
@@ -155,9 +224,10 @@
         }
 
         async function runQuery() {
-            const query = document.getElementById('searchQuery').value;
+            const query = document.getElementById('searchQuery').value.trim();
+            if (!query) return;
             const results = document.getElementById('queryResults');
-            results.innerHTML = '<div class="loading">Processing query...</div>';
+            results.innerHTML = '<div class="loading">Processing query with AI...</div>';
             try {
                 const res = await fetch('/api/query', {
                     method: 'POST',
@@ -166,21 +236,49 @@
                 });
                 const data = await res.json();
                 if (data.error) {
-                    results.innerHTML = '<div class="result-item">Error: ' + data.error + '</div>';
-                } else {
-                    const matches = data.vector_matches || [];
-                    if (matches.length === 0) {
-                        results.innerHTML = '<div class="result-item">No results found</div>';
-                    } else {
-                        results.innerHTML = matches.map(m => `
-                            <div class="result-item">
-                                <div>${JSON.stringify(m)}</div>
-                            </div>
-                        `).join('');
-                    }
+                    results.innerHTML = `<div class="result-item">Error: ${data.error}</div>`;
+                    return;
                 }
+
+                let html = '';
+
+                // LLM summary
+                if (data.llm_summary) {
+                    html += `<div class="summary-box">&#x1F916; ${data.llm_summary}</div>`;
+                }
+
+                // Findings
+                const findings = data.findings || [];
+                if (findings.length > 0) {
+                    html += `<div class="findings-box"><strong>Findings:</strong><ul>` +
+                        findings.map(f => `<li>${typeof f === 'object' ? (f.message || JSON.stringify(f)) : f}</li>`).join('') +
+                        `</ul></div>`;
+                }
+
+                const matches = data.vector_matches || [];
+                html += `<div class="result-count">Returned <strong>${matches.length}</strong> event${matches.length !== 1 ? 's' : ''} for query: <em>${query}</em></div>`;
+
+                if (matches.length === 0) {
+                    html += '<div class="result-item">No matching events found</div>';
+                } else {
+                    html += matches.map(m => {
+                        const sc = sevClass(m.severity || 0);
+                        const [slabel, sbadge] = sevLabel(m.severity || 0);
+                        return `<div class="result-item sev-${sc}">
+                            <div class="result-message">${m.message || '(no message)'}</div>
+                            <div class="result-meta">
+                                <span class="badge ${sbadge}">${slabel}</span>
+                                <span>&#128197; ${fmtTimestamp(m.timestamp)}</span>
+                                <span>&#128196; ${m.source || 'unknown'}</span>
+                                ${m.record_id ? `<span style="font-family:monospace;color:#58a6ff">${m.record_id}</span>` : ''}
+                            </div>
+                        </div>`;
+                    }).join('');
+                }
+
+                results.innerHTML = html;
             } catch (e) {
-                results.innerHTML = '<div class="result-item">Error: ' + e.message + '</div>';
+                results.innerHTML = `<div class="result-item">Error: ${e.message}</div>`;
             }
         }
 
