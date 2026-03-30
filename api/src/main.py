@@ -63,9 +63,13 @@ async def query_shorthand(request: NaturalQueryRequest):
 
 
 def filter_events_by_bounds(events, bounds):
+    if not bounds:
+        return events
+    
     results = []
     for event in events:
         match = True
+        matched_any = False
         for bound in bounds:
             dim = bound.get("dim")
             min_val = bound.get("min", 0)
@@ -73,26 +77,34 @@ def filter_events_by_bounds(events, bounds):
             
             if dim == 5:
                 sev = event.get("severity", 0)
-                if not (min_val <= sev <= max_val):
+                if min_val <= sev <= max_val:
+                    matched_any = True
+                else:
                     match = False
                     break
             elif dim == 6:
                 cat = event.get("category", 0)
-                if not (min_val <= cat <= max_val):
+                if min_val <= cat <= max_val:
+                    matched_any = True
+                else:
                     match = False
                     break
             elif dim == 7:
                 subcat = event.get("subcategory", 0)
-                if not (min_val <= subcat <= max_val):
+                if min_val <= subcat <= max_val:
+                    matched_any = True
+                else:
                     match = False
                     break
             elif dim == 23:
                 result = event.get("result", 0)
-                if not (min_val <= result <= max_val):
+                if min_val <= result <= max_val:
+                    matched_any = True
+                else:
                     match = False
                     break
         
-        if match:
+        if match and matched_any:
             results.append(event)
     return results
 
@@ -121,7 +133,15 @@ async def query_natural_impl(request: NaturalQueryRequest):
             query_start = time.time()
 
             bounds = bounds_data.get("bounds", [])
-            vector_matches = filter_events_by_bounds(events_db, bounds)[:request.max_results]
+            description = bounds_data.get("description", "").lower()
+            vector_matches = filter_events_by_bounds(events_db, bounds)
+            
+            if "oldest" in description or "first" in request.query.lower():
+                vector_matches = sorted(vector_matches, key=lambda x: x.get("timestamp", ""))[:request.max_results]
+            elif "recent" in description or "last" in request.query.lower() or "latest" in request.query.lower():
+                vector_matches = sorted(vector_matches, key=lambda x: x.get("timestamp", ""), reverse=True)[:request.max_results]
+            else:
+                vector_matches = vector_matches[:request.max_results]
 
             query_time_ms = (time.time() - query_start) * 1000
 
@@ -259,16 +279,16 @@ async def ingest_events(event_data: EventIngest):
 async def seed_test_data():
     global events_db
     test_events = [
-        {"message": "Failed SSH login for user root from 192.168.1.100", "source": "sshd", "severity": 0.6, "category": 0.1, "subcategory": 0.2, "result": 1.0},
-        {"message": "Successful SSH login for user admin from 192.168.1.50", "source": "sshd", "severity": 0.2, "category": 0.1, "subcategory": 0.1, "result": 0.0},
-        {"message": "Failed password attempt for user admin from 10.0.0.5", "source": "sshd", "severity": 0.6, "category": 0.1, "subcategory": 0.2, "result": 1.0},
-        {"message": "Port scan detected from 192.168.1.200", "source": "firewall", "severity": 0.8, "category": 0.2, "subcategory": 0.3, "result": 1.0},
-        {"message": "File modified in /etc/passwd", "source": "auditd", "severity": 0.8, "category": 0.3, "subcategory": 0.2, "result": 1.0},
-        {"message": "Process executed: /bin/bash", "source": "process", "severity": 0.2, "category": 0.4, "subcategory": 0.1, "result": 0.0},
-        {"message": "Service started: nginx", "source": "systemd", "severity": 0.2, "category": 0.5, "subcategory": 0.1, "result": 0.0},
-        {"message": "Connection refused from 192.168.1.100 port 443", "source": "firewall", "severity": 0.4, "category": 0.2, "subcategory": 0.1, "result": 0.5},
-        {"message": "User logout: admin", "source": "sshd", "severity": 0.2, "category": 0.1, "subcategory": 0.3, "result": 0.0},
-        {"message": "Disk space low on /dev/sda1", "source": "systemd", "severity": 0.6, "category": 0.5, "subcategory": 0.2, "result": 0.5},
+        {"message": "First log - System boot completed", "source": "systemd", "timestamp": "2026-03-30T06:00:00Z", "severity": 0.2, "category": 0.5, "subcategory": 0.1, "result": 0.0},
+        {"message": "Service nginx started", "source": "systemd", "timestamp": "2026-03-30T06:05:00Z", "severity": 0.2, "category": 0.5, "subcategory": 0.1, "result": 0.0},
+        {"message": "User admin logged in", "source": "sshd", "timestamp": "2026-03-30T10:00:00Z", "severity": 0.2, "category": 0.1, "subcategory": 0.1, "result": 0.0},
+        {"message": "Failed SSH login for user root", "source": "sshd", "timestamp": "2026-03-30T12:00:00Z", "severity": 0.6, "category": 0.1, "subcategory": 0.2, "result": 1.0},
+        {"message": "Port scan detected", "source": "firewall", "timestamp": "2026-03-30T14:00:00Z", "severity": 0.8, "category": 0.2, "subcategory": 0.3, "result": 1.0},
+        {"message": "File modified in /etc/passwd", "source": "auditd", "timestamp": "2026-03-30T16:00:00Z", "severity": 0.8, "category": 0.3, "subcategory": 0.2, "result": 1.0},
+        {"message": "Failed password attempt", "source": "sshd", "timestamp": "2026-03-30T18:00:00Z", "severity": 0.6, "category": 0.1, "subcategory": 0.2, "result": 1.0},
+        {"message": "Connection refused", "source": "firewall", "timestamp": "2026-03-30T19:00:00Z", "severity": 0.4, "category": 0.2, "subcategory": 0.1, "result": 0.5},
+        {"message": "User admin logged out", "source": "sshd", "timestamp": "2026-03-30T20:00:00Z", "severity": 0.2, "category": 0.1, "subcategory": 0.3, "result": 0.0},
+        {"message": "Last log - Disk space warning", "source": "systemd", "timestamp": "2026-03-30T22:00:00Z", "severity": 0.6, "category": 0.5, "subcategory": 0.2, "result": 0.5},
     ]
     for event in test_events:
         events_db.append(event)

@@ -13,35 +13,26 @@ ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
 OLLAMA_HOST = os.getenv("OLLAMA_HOST", "http://127.0.0.1:11434")
 
 TRANSLATION_SYSTEM_PROMPT = """
-You are a query translator for the ChronoVector SIEM engine.
-Convert natural language security queries into geometric query bounds.
+You are a query translator for ChronoVector SIEM. Output ONLY valid JSON.
 
-The vector space has these dimensions:
-  dim_0:  t_event (time range - ALWAYS specify this, use ISO8601 or relative)
-  dim_5:  severity (0.0=debug, 0.2=info, 0.4=warn, 0.6=error, 0.8=critical)
-  dim_6:  event_category (0.1=auth, 0.2=network, 0.3=file, 0.4=process, 0.5=system)
-  dim_7:  event_subcategory (auth: 0.1=success, 0.2=failure, 0.3=logout)
-  dim_8-11:  source IP octets (each octet/255.0)
-  dim_12-15: destination IP octets
-  dim_16: source_port (port/65535.0)
-  dim_17: destination_port (port/65535.0)
-  dim_23: result (0.0=success, 0.5=partial, 1.0=failure)
-  dim_28: behavioral_delta (0.0=normal, 1.0=highly anomalous)
-  dim_29: threat_proximity (0.0=clean, 1.0=known threat)
+DIMENSIONS:
+- dim_5: severity (0.0=debug, 0.2=info, 0.4=warn, 0.6=error, 0.8=critical)
+- dim_6: event_category (0.1=auth, 0.2=network, 0.3=file, 0.4=process, 0.5=system)
+- dim_7: event_subcategory (0.1=success, 0.2=failure, 0.3=logout for auth)
+- dim_23: result (0.0=success, 0.5=partial, 1.0=failure)
 
-Output ONLY valid JSON with this structure:
-{
-  "time_start_iso": "2026-03-30T00:00:00Z",
-  "time_end_iso": "2026-03-30T23:59:59Z",
-  "bounds": [
-    {"dim": 5, "min": 0.6, "max": 1.0},
-    {"dim": 6, "min": 0.09, "max": 0.19}
-  ],
-  "description": "one line explanation of what this query captures",
-  "estimated_selectivity": "high|medium|low"
-}
+IMPORTANT - Time queries:
+- "first log" or "oldest log" or "earliest" -> bounds: []
+- "last log" or "latest log" or "recent log" or "most recent" -> bounds: []
+- "last 5 logs" or "recent 5" -> bounds: []
 
-Never output anything except the JSON object.
+Other queries:
+- "errors" -> bounds: [{"dim":5,"min":0.6,"max":1.0}]
+- "authentication failures" -> bounds: [{"dim":7,"min":0.2,"max":0.2}]
+- "network events" -> bounds: [{"dim":6,"min":0.2,"max":0.2}]
+- "successful" -> bounds: [{"dim":7,"min":0.1,"max":0.1}]
+
+Output JSON with bounds: [] for time-based queries. Always use ISO dates from 2024 to 2026.
 """.strip()
 
 
