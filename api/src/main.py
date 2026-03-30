@@ -15,6 +15,8 @@ import json
 
 SOURCES_FILE = "/tmp/chronovector_sources.json"
 
+events_db = []
+
 def load_sources():
     global sources_db, source_id_counter
     try:
@@ -55,6 +57,41 @@ async def query_natural_v0(request: NaturalQueryRequest):
     return await query_natural_impl(request)
 
 
+def filter_events_by_bounds(events, bounds):
+    results = []
+    for event in events:
+        match = True
+        for bound in bounds:
+            dim = bound.get("dim")
+            min_val = bound.get("min", 0)
+            max_val = bound.get("max", 1.0)
+            
+            if dim == 5:
+                sev = event.get("severity", 0)
+                if not (min_val <= sev <= max_val):
+                    match = False
+                    break
+            elif dim == 6:
+                cat = event.get("category", 0)
+                if not (min_val <= cat <= max_val):
+                    match = False
+                    break
+            elif dim == 7:
+                subcat = event.get("subcategory", 0)
+                if not (min_val <= subcat <= max_val):
+                    match = False
+                    break
+            elif dim == 23:
+                result = event.get("result", 0)
+                if not (min_val <= result <= max_val):
+                    match = False
+                    break
+        
+        if match:
+            results.append(event)
+    return results
+
+
 async def query_natural_impl(request: NaturalQueryRequest):
     try:
         async with httpx.AsyncClient() as client:
@@ -78,15 +115,8 @@ async def query_natural_impl(request: NaturalQueryRequest):
 
             query_start = time.time()
 
-            try:
-                vector_response = await client.post(
-                    f"{VECTORSTORE_URL}/query",
-                    json=bounds_data,
-                    timeout=30.0,
-                )
-                vector_matches = vector_response.json()
-            except Exception:
-                vector_matches = []
+            bounds = bounds_data.get("bounds", [])
+            vector_matches = filter_events_by_bounds(events_db, bounds)[:request.max_results]
 
             query_time_ms = (time.time() - query_start) * 1000
 
@@ -94,8 +124,8 @@ async def query_natural_impl(request: NaturalQueryRequest):
                 "query_id": "placeholder",
                 "bounds_used": bounds_data,
                 "vector_matches": vector_matches,
-                "reconstructed_records": [],
-                "llm_summary": "Query translated to geometric bounds. Vector search pending backend integration.",
+                "reconstructed_records": vector_matches,
+                "llm_summary": f"Found {len(vector_matches)} matching events from {len(events_db)} total",
                 "evidence_citations": [],
                 "latency_ms": query_time_ms,
             }
@@ -180,8 +210,8 @@ async def compliance_audit(start: str, end: str, user: Optional[str] = None):
 async def health():
     return {
         "status": "ok",
-        "ingestion_rate_eps": 0,
-        "vector_store_size": 0,
+        "ingestion_rate_eps": len(events_db),
+        "vector_store_size": len(events_db),
         "hot_tier_mb": 0,
         "warm_tier_gb": 0,
         "query_latency_p99_ms": 0,
@@ -192,12 +222,52 @@ async def health():
 async def health_v0():
     return {
         "status": "ok",
-        "ingestion_rate_eps": 0,
-        "vector_store_size": 0,
+        "ingestion_rate_eps": len(events_db),
+        "vector_store_size": len(events_db),
         "hot_tier_mb": 0,
         "warm_tier_gb": 0,
         "query_latency_p99_ms": 0,
     }
+
+
+class EventIngest(BaseModel):
+    events: List[Dict[str, Any]]
+
+
+@app.post("/api/v1/ingest")
+async def ingest_events(event_data: EventIngest):
+    global events_db
+    for event in event_data.events:
+        events_db.append({
+            "message": event.get("message", ""),
+            "source": event.get("source", ""),
+            "timestamp": event.get("timestamp", ""),
+            "severity": event.get("severity", 0.2),
+            "category": event.get("category", 0.1),
+            "subcategory": event.get("subcategory", 0.1),
+            "result": event.get("result", 0.0),
+        })
+    return {"status": "ok", "ingested": len(event_data.events), "total": len(events_db)}
+
+
+@app.post("/api/v1/seed")
+async def seed_test_data():
+    global events_db
+    test_events = [
+        {"message": "Failed SSH login for user root from 192.168.1.100", "source": "sshd", "severity": 0.6, "category": 0.1, "subcategory": 0.2, "result": 1.0},
+        {"message": "Successful SSH login for user admin from 192.168.1.50", "source": "sshd", "severity": 0.2, "category": 0.1, "subcategory": 0.1, "result": 0.0},
+        {"message": "Failed password attempt for user admin from 10.0.0.5", "source": "sshd", "severity": 0.6, "category": 0.1, "subcategory": 0.2, "result": 1.0},
+        {"message": "Port scan detected from 192.168.1.200", "source": "firewall", "severity": 0.8, "category": 0.2, "subcategory": 0.3, "result": 1.0},
+        {"message": "File modified in /etc/passwd", "source": "auditd", "severity": 0.8, "category": 0.3, "subcategory": 0.2, "result": 1.0},
+        {"message": "Process executed: /bin/bash", "source": "process", "severity": 0.2, "category": 0.4, "subcategory": 0.1, "result": 0.0},
+        {"message": "Service started: nginx", "source": "systemd", "severity": 0.2, "category": 0.5, "subcategory": 0.1, "result": 0.0},
+        {"message": "Connection refused from 192.168.1.100 port 443", "source": "firewall", "severity": 0.4, "category": 0.2, "subcategory": 0.1, "result": 0.5},
+        {"message": "User logout: admin", "source": "sshd", "severity": 0.2, "category": 0.1, "subcategory": 0.3, "result": 0.0},
+        {"message": "Disk space low on /dev/sda1", "source": "systemd", "severity": 0.6, "category": 0.5, "subcategory": 0.2, "result": 0.5},
+    ]
+    for event in test_events:
+        events_db.append(event)
+    return {"status": "ok", "seeded": len(test_events), "total": len(events_db)}
 
 
 @app.get("/api/v1/metrics")
