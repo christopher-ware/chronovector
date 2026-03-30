@@ -1,0 +1,14 @@
+[Unit]
+Description=ChronoVector Alert Engine Service
+After=network.target
+
+[Service]
+Type=simple
+User=cware
+WorkingDirectory=/opt/chronovector
+ExecStart=/opt/chronovector/target/release/alertengine
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

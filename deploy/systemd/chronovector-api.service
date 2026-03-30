@@ -1,0 +1,14 @@
+[Unit]
+Description=ChronoVector API Service
+After=network.target
+
+[Service]
+Type=simple
+User=cware
+WorkingDirectory=/opt/chronovector/api
+ExecStart=/usr/bin/python3 -m uvicorn src.main:app --host 0.0.0.0 --port 8000
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

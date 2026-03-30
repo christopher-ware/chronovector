@@ -4,7 +4,7 @@ After=network.target
 
 [Service]
 Type=simple
-User=root
+User=cware
 WorkingDirectory=/opt/chronovector
 ExecStart=/opt/chronovector/target/release/ingestion
 Restart=on-failure
