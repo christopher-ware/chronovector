@@ -78,9 +78,7 @@ async fn main() -> Result<()> {
     });
 
     info!("All listeners started successfully");
-
     tokio::try_join!(tcp_join, udp_join, http_join)?;
-
     Ok(())
 }
 
@@ -110,6 +108,7 @@ async fn handle_tcp(
     normalizer: std::sync::Arc<tokio::sync::Mutex<normalizer::TimeNormalizer>>,
     client: std::sync::Arc<reqwest::Client>,
 ) -> Result<()> {
+    let conn_ip = addr.ip().to_string();
     let mut buf = [0u8; 65536];
     loop {
         match stream.read(&mut buf).await {
@@ -117,7 +116,7 @@ async fn handle_tcp(
             Ok(n) => {
                 let data = String::from_utf8_lossy(&buf[..n]);
                 info!("TCP received {} bytes from {}", n, addr);
-                let event = parse_and_process(data.as_ref(), normalizer.clone()).await;
+                let event = parse_and_process(data.as_ref(), normalizer.clone(), Some(conn_ip.clone())).await;
                 forward_event(client.clone(), event).await;
             }
             Err(e) => {
@@ -138,9 +137,10 @@ async fn run_udp(
     loop {
         match socket.recv_from(&mut buf).await {
             Ok((n, addr)) => {
+                let conn_ip = addr.ip().to_string();
                 let data = String::from_utf8_lossy(&buf[..n]);
                 info!("UDP received {} bytes from {}", n, addr);
-                let event = parse_and_process(data.as_ref(), normalizer.clone()).await;
+                let event = parse_and_process(data.as_ref(), normalizer.clone(), Some(conn_ip)).await;
                 forward_event(client.clone(), event).await;
             }
             Err(e) => error!("UDP recv error: {}", e),
@@ -154,6 +154,7 @@ async fn handle_http(
     normalizer: std::sync::Arc<tokio::sync::Mutex<normalizer::TimeNormalizer>>,
     client: std::sync::Arc<reqwest::Client>,
 ) -> Result<()> {
+    let conn_ip = addr.ip().to_string();
     let mut buf = [0u8; 65536];
     let n = stream.read(&mut buf).await?;
     let request = String::from_utf8_lossy(&buf[..n]);
@@ -164,9 +165,9 @@ async fn handle_http(
 
         if let Ok(json) = serde_json::from_str::<serde_json::Value>(body) {
             if let Some(events) = json.get("events").and_then(|e| e.as_array()) {
-                info!("HTTP received batch of {} events", events.len());
+                info!("HTTP received batch of {} events from {}", events.len(), conn_ip);
                 for event in events {
-                    let processed = process_event(event, normalizer.clone()).await;
+                    let processed = process_event(event, normalizer.clone(), Some(conn_ip.clone())).await;
                     forward_event(client.clone(), processed).await;
                 }
             }
@@ -182,12 +183,30 @@ async fn handle_http(
     Ok(())
 }
 
-async fn parse_and_process(data: &str, normalizer: std::sync::Arc<tokio::sync::Mutex<normalizer::TimeNormalizer>>) -> serde_json::Value {
-    let event = parsers::syslog::parse_syslog(data);
-    process_event(&event, normalizer).await
+async fn parse_and_process(
+    data: &str,
+    normalizer: std::sync::Arc<tokio::sync::Mutex<normalizer::TimeNormalizer>>,
+    conn_ip: Option<String>,
+) -> serde_json::Value {
+    let mut event = parsers::syslog::parse_syslog(data);
+    // If parser didn't find an IP in the payload, use the connection IP
+    if event.get("src_ip").and_then(|v| v.as_str()).unwrap_or("").is_empty() {
+        if let Some(ref ip) = conn_ip {
+            event["src_ip"] = serde_json::json!(ip);
+        }
+    }
+    // Always record the connection IP as conn_ip for reference
+    if let Some(ref ip) = conn_ip {
+        event["conn_ip"] = serde_json::json!(ip);
+    }
+    process_event(&event, normalizer, conn_ip).await
 }
 
-async fn process_event(event: &serde_json::Value, normalizer: std::sync::Arc<tokio::sync::Mutex<normalizer::TimeNormalizer>>) -> serde_json::Value {
+async fn process_event(
+    event: &serde_json::Value,
+    normalizer: std::sync::Arc<tokio::sync::Mutex<normalizer::TimeNormalizer>>,
+    conn_ip: Option<String>,
+) -> serde_json::Value {
     let mut norm = normalizer.lock().await;
 
     fn hash_source(s: &str) -> u32 {
@@ -220,17 +239,17 @@ async fn process_event(event: &serde_json::Value, normalizer: std::sync::Arc<tok
 
     let severity_str = event.get("severity").and_then(|s| s.as_str()).unwrap_or("info");
     let severity = match severity_str {
-        "debug" => 0.0,
+        "debug" => 0.0_f32,
         "info" => 0.2,
-        "warn" | "warning" => 0.4,
-        "error" => 0.6,
+        "warn" | "warning" | "notice" => 0.4,
+        "error" | "alert" => 0.6,
         "critical" | "fatal" => 0.8,
         "emergency" | "panic" => 1.0,
         _ => 0.2,
     };
 
     let category_str = event.get("category").and_then(|c| c.as_str()).unwrap_or("system");
-    let category = match category_str {
+    let category: f32 = match category_str {
         "auth" => 0.1,
         "network" => 0.2,
         "file" => 0.3,
@@ -239,26 +258,34 @@ async fn process_event(event: &serde_json::Value, normalizer: std::sync::Arc<tok
         _ => 0.5,
     };
 
-    let subcategory = event.get("subcategory")
-        .and_then(|s| s.as_f64())
-        .unwrap_or(0.1) as f32;
-
-    let result_code = event.get("result")
-        .and_then(|r| r.as_f64())
-        .unwrap_or(0.0) as f32;
+    let subcategory = event.get("subcategory").and_then(|s| s.as_f64()).unwrap_or(0.1) as f32;
+    let result_code = event.get("result").and_then(|r| r.as_f64()).unwrap_or(0.0) as f32;
 
     let message = event.get("message").and_then(|m| m.as_str()).unwrap_or("").to_string();
     let source = event.get("source").and_then(|s| s.as_str()).unwrap_or("unknown").to_string();
+    let src_host = event.get("src_host").and_then(|s| s.as_str()).unwrap_or("").to_string();
+
+    // Resolve src_ip: payload-extracted > conn_ip fallback
+    let src_ip = {
+        let from_payload = event.get("src_ip").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        if !from_payload.is_empty() {
+            from_payload
+        } else {
+            conn_ip.clone().unwrap_or_default()
+        }
+    };
 
     info!(
-        "Processed event: source_id={}, t_event={:.4}, severity={}, category={}",
-        source_id, t_event, severity, category
+        "Processed event: source_id={}, t_event={:.4}, severity={}, category={}, src_ip={}",
+        source_id, t_event, severity, category, src_ip
     );
 
     let now = chrono::Utc::now().to_rfc3339();
     serde_json::json!({
         "message": message,
         "source": source,
+        "src_host": src_host,
+        "src_ip": src_ip,
         "timestamp": if timestamp_str.is_empty() { now } else { timestamp_str },
         "severity": severity,
         "category": category,

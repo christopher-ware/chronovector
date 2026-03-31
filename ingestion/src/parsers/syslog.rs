@@ -7,6 +7,8 @@ pub fn parse_syslog(line: &str) -> serde_json::Value {
         "severity": "info",
         "category": "system",
         "message": line,
+        "src_ip": "",
+        "src_host": "",
     });
 
     if let Some(timestamp) = extract_timestamp(line) {
@@ -18,11 +20,17 @@ pub fn parse_syslog(line: &str) -> serde_json::Value {
     }
 
     if let Some(hostname) = extract_hostname(line) {
-        event["source"] = serde_json::json!(hostname);
+        event["source"] = serde_json::json!(hostname.clone());
+        event["src_host"] = serde_json::json!(hostname);
+    }
+
+    // Extract IP address from payload (e.g. "from 1.2.3.4", "src 1.2.3.4", bare IP token)
+    if let Some(ip) = extract_ip(line) {
+        event["src_ip"] = serde_json::json!(ip);
     }
 
     if let Some(message) = extract_message(line) {
-        event["message"] = serde_json::json!(message);
+        event["message"] = serde_json::json!(message.clone());
 
         if message.contains("login") || message.contains("auth") || message.contains("password") {
             event["category"] = serde_json::json!("auth");
@@ -32,6 +40,34 @@ pub fn parse_syslog(line: &str) -> serde_json::Value {
     }
 
     event
+}
+
+fn extract_ip(line: &str) -> Option<String> {
+    // Look for IPv4 addresses in common patterns: "from X", "src X", "source X", or standalone
+    let patterns = ["from ", "src ", "source ", "client ", "host ", "rhost=", "rip="];
+    for pat in &patterns {
+        if let Some(pos) = line.to_lowercase().find(pat) {
+            let rest = &line[pos + pat.len()..];
+            let candidate: String = rest.chars().take_while(|c| c.is_ascii_digit() || *c == '.').collect();
+            if is_valid_ipv4(&candidate) {
+                return Some(candidate);
+            }
+        }
+    }
+    // Fall back: scan tokens for a bare IPv4
+    for token in line.split_whitespace() {
+        let clean: String = token.chars().filter(|c| c.is_ascii_digit() || *c == '.').collect();
+        if is_valid_ipv4(&clean) {
+            return Some(clean);
+        }
+    }
+    None
+}
+
+fn is_valid_ipv4(s: &str) -> bool {
+    let parts: Vec<&str> = s.split('.').collect();
+    if parts.len() != 4 { return false; }
+    parts.iter().all(|p| p.parse::<u8>().is_ok() && !p.is_empty())
 }
 
 fn extract_timestamp(line: &str) -> Option<String> {

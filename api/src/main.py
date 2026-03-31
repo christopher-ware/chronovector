@@ -382,6 +382,8 @@ async def ingest_events(event_data: EventIngest):
             "subcategory": event.get("subcategory", 0.1),
             "result": event.get("result", 0.0),
             "src_ip": event.get("src_ip", ""),
+            "src_host": event.get("src_host", ""),
+            "conn_ip": event.get("conn_ip", ""),
             "dst_ip": event.get("dst_ip", ""),
         })
     # Run alert detection after ingest
